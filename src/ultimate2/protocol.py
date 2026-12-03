@@ -50,6 +50,8 @@ REPORT_SIZE = 64
 CMD_WRITE, CMD_READ, CMD_COMMIT, CMD_REPORT = 1, 2, 6, 7
 CMD_SET_THEME, CMD_GET_THEME = 0x40, 0x41
 CMD_INFO = 0x0100
+# macro steps, outside the config record; sub = gamepad_mode << 8 | slot (see ultimate2.macro)
+CMD_MACRO_READ, CMD_MACRO_WRITE, CMD_MACRO_ERASE = 0x102, 0x103, 0x104
 CMD_LIVE, LIVE_SUB = 3, 0x15   # Ultimate Bluetooth config mode: u32 buttons (key codes), LX LY RX RY, RT LT (u8 each)
 COMMIT_KEY = 0x123       # sub-command of CMD_COMMIT that persists the record to flash
 COMMIT_KEY_BT = 0x15     # same, Ultimate Bluetooth (0x123 is accepted into RAM but never saved)
@@ -99,6 +101,12 @@ def build_request(cmd, sub=0, data=b"", total=0, offset=0, length=None, with_crc
     body = b"\x04" + struct.pack("<HHHHII", cmd, sub, length, c, total, offset) + data
     pkt = b"\x81" + (bytes([len(body)]) if prefixed else b"") + body
     return pkt.ljust(REPORT_SIZE, b"\0")
+
+
+def build_erase(sub, offset, size, prefixed=False):
+    """The erase request: only a header, whose length field is the size to erase (no data, no CRC)."""
+    body = b"\x04" + struct.pack("<HHHHII", CMD_MACRO_ERASE, sub, size, 0, 0, offset)
+    return (b"\x81" + (bytes([len(body)]) if prefixed else b"") + body).ljust(REPORT_SIZE, b"\0")
 
 
 def parse_reply(report, cmd):

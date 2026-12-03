@@ -53,6 +53,18 @@ EXACT = {
     "verify failed: controller config differs from the backup":
         "verificação falhou: a configuração do controle difere do backup",
     "restored": "restaurado",
+    # macros
+    "put a macro on a back or extra button (Ultimate 2)": "põe uma macro num botão traseiro ou extra (Ultimate 2)",
+    "e.g. A:100 wait:200 A+B:50": "ex.: A:100 wait:200 A+B:50",
+    "remove the macro of a button": "remove a macro de um botão",
+    "save the macro steps of every profile to a new file": "salva os passos de macro de todos os perfis num arquivo novo",
+    "macros are supported only on the Ultimate 2": "macros só funcionam no Ultimate 2",
+    "interval cannot be negative": "o intervalo não pode ser negativo",
+    "repeat must be 1 or more": "a repetição precisa ser 1 ou mais",
+    "all four macros of this profile are in use": "as quatro macros deste perfil estão em uso",
+    "controller did not confirm the macro erase": "o controle não confirmou o apagamento da macro",
+    "verify failed: the macro steps differ from what was written":
+        "verificação falhou: os passos da macro diferem do que foi gravado",
     # device errors
     "the Ultimate 2.4G did not switch to config mode (is the controller on and connected?)":
         "o Ultimate 2.4G não entrou no modo de configuração (o controle está ligado e conectado?)",
@@ -92,6 +104,12 @@ PATTERNS = [(re.compile(rx), pt) for rx, pt in (
      "sem permissão em {0}: instale a regra udev/70-8bitdo-u2.rules (veja o README)"),
     (r"^read failed at offset (\d+)$", "a leitura falhou na posição {0}"),
     (r"^write failed at offset (\d+)$", "a gravação falhou na posição {0}"),
+    (r"^macro read failed at offset (\d+)$", "a leitura da macro falhou na posição {0}"),
+    (r"^macro write failed at offset (\d+)$", "a gravação da macro falhou na posição {0}"),
+    (r"^bad step (.+)$", "passo inválido {0}"),
+    (r"^a macro takes 1 to (\d+) steps$", "uma macro aceita de 1 a {0} passos"),
+    (r"^profile (\d) is not a custom profile$", "o perfil {0} não é um perfil personalizado"),
+    (r"^no macro on (\S+)$", "não há macro no {0}"),
 )]
 
 

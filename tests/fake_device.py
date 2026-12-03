@@ -4,7 +4,7 @@
 The fake hidraw node is one end of a SOCK_SEQPACKET socketpair (keeps 64-byte report boundaries and
 works with select/os.read/os.write); a thread answers on the other end like the real controller.
 """
-import os, socket, struct, threading
+import collections, os, socket, struct, threading
 
 from ultimate2 import discovery, protocol as u
 
@@ -27,6 +27,8 @@ class FakeController:
         self.exited = False        # Ultimate Bluetooth: got the "back to XInput" query
         self.saves = 0             # Ultimate 2.4G: its firmware stores a save counter in crc_value
         self.stale = 0             # Ultimate 2.4G: precede the next N read/write answers with one for another offset
+        # macro step areas by (gamepad_mode, slot): four of 4096 bytes, erased
+        self.macros = collections.defaultdict(lambda: bytearray(b"\xff" * 4 * 4096))
         self.live = bytes.fromhex("00000020 7f80807f 0000 0000")   # its config-mode live state (idle)
         self.host, self._dev = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         self._t = threading.Thread(target=self._serve, daemon=True)
@@ -113,6 +115,14 @@ class FakeController:
                 self._reply(cmd, bytes(self.cfg[off:off + length]), total=total, offset=off)
             elif cmd == u.CMD_WRITE:
                 self.pending[off:off + length] = data
+                self._reply(cmd, length=length, total=total, offset=off)
+            elif cmd == u.CMD_MACRO_READ:
+                self._reply(cmd, bytes(self.macros[divmod(sub, 256)][off:off + length]), total=total, offset=off)
+            elif cmd == u.CMD_MACRO_ERASE:
+                self.macros[divmod(sub, 256)][off:off + length] = b"\xff" * length
+                self._reply(cmd)
+            elif cmd == u.CMD_MACRO_WRITE:
+                self.macros[divmod(sub, 256)][off:off + length] = data
                 self._reply(cmd, length=length, total=total, offset=off)
             elif cmd == u.CMD_COMMIT:
                 if sub != (u.COMMIT_KEY_BT if self.bt else u.COMMIT_KEY):

@@ -291,6 +291,8 @@ class Pages:
             page.pack_forget()
         self.pages[name].pack(fill="both", expand=True)
         self.page = name
+        if name == "macros":
+            self.refresh_macro()
 
     def select_slot(self, i, gather=True):
         if self.preview_only:
