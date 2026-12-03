@@ -11,6 +11,8 @@ AREA = 4096              # bytes of one macro's steps; macro i starts at i * ARE
 BACKUP_SIZE = 4090       # what is read of each area: 409 steps, the size of the app's buffer
 MAX_STEPS = 200          # the app's limit
 CENTRE = 0x7F7F          # a stick at rest (one byte per axis)
+FOREVER = 0xFFFFFFFF     # repeat count of a macro that loops until its button is pressed again
+TURBO_MS = 50            # a turbo press and the gap after it: ten presses a second
 # the buttons that can start a macro, by the names printed on the controller
 TRIGGERS = {"PR": config.BUTTONS[18], "PL": config.BUTTONS[19], "L4": config.BUTTONS[20], "R4": config.BUTTONS[21]}
 CODES = {name: code for code, name in config.KEYCODES.items()}
@@ -66,6 +68,23 @@ def _empty(mode):
                 cycles_num=0, interval_ms=0)
 
 
+def turbo_keys(function):
+    """Key bits a turbo can repeat for a button function ("A", "A+B"), or ``None``."""
+    names = function.lower().split("+")
+    if not all(n in STEP_KEYS for n in names):
+        return None
+    return sum(STEP_KEYS[n] for n in set(names))
+
+
+def turbo_steps(keys):
+    """The two steps of a turbo: press, release."""
+    return [(TURBO_MS, keys), (TURBO_MS, 0)]
+
+
+def is_turbo(record):
+    return bool(record) and record["name"].startswith("Turbo ") and record["cycles_num"] == FOREVER
+
+
 def _find(records, button):
     code = f"0x{CODES[TRIGGERS[button]]:08x}"
     return code, next((i for i, r in enumerate(records) if r["max_steps"] and r["key_map"] == code), None)
@@ -75,7 +94,7 @@ def _store(s, records):
     s["macros"] = dict(flag="enabled", total_cnt=sum(1 for r in records if r["max_steps"]), records=records)
 
 
-def set_macro(doc, slot, button, steps, repeat=1, interval=0):
+def set_macro(doc, slot, button, steps, repeat=1, interval=0, name=None):
     """Point ``button`` of profile ``slot`` at a macro of ``steps`` steps; returns the area (0-3) for them.
 
     Like the app's macro header builder, the button's own function (``mapping``) is not touched."""
@@ -89,7 +108,7 @@ def set_macro(doc, slot, button, steps, repeat=1, interval=0):
         index = next((i for i, r in enumerate(records) if not r["max_steps"]), None)
     if index is None:
         raise ValueError("all four macros of this profile are in use")
-    records[index] = dict(name=f"Macro {button}", gamepad_mode=doc["gamepad_mode"], special_flag=0, max_steps=steps,
+    records[index] = dict(name=name or f"Macro {button}", gamepad_mode=doc["gamepad_mode"], special_flag=0, max_steps=steps,
                           offset=index * AREA, key_map=code, cycles_num=repeat, interval_ms=interval)
     _store(s, records)
     return index

@@ -2,6 +2,7 @@
 import time
 import tkinter.font as tkfont
 
+from .. import macro
 from . import theme
 from .catalog import DISPLAY
 from .drawing import gradient_fill, led_frame, mix, rounded, rr_points, set_color, smooth_outline, stadium
@@ -317,6 +318,11 @@ class ControllerView:
         else:
             self.combo_row.pack_forget()
         self.map_choice.set(current)
+        if self.model.macros and name in macro.TRIGGERS.values():
+            self.turbo_row.pack(fill="x", before=self.map_chips[0])
+        else:
+            self.turbo_row.pack_forget()
+        self.sync_turbo()
         self.refresh_mapping()
 
     def refresh_mapping(self):
@@ -326,7 +332,8 @@ class ControllerView:
         cur = self.v["keys"][self.sel_btn].get()
         self.map_title.configure(text=_("Botão {}").format(self.display.get(self.sel_btn, self.sel_btn)))
         shown = " + ".join(self.display.get(x, x) for x in cur.split("+"))
-        self.map_sub.configure(text=_("função atual: {}").format(shown or "—"))
+        turbo = " · turbo" if self.turbo_record()[0] is not None else ""
+        self.map_sub.configure(text=_("função atual: {}").format(shown or "—") + turbo)
         now = time.time()
         for c, (parts, mode) in self.ctrl.items():
             self.style(c, parts, mode, now)

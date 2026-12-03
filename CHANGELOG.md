@@ -4,6 +4,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+* `u2gui`: a **Turbo** switch (Off / Turbo Single, disabled for now / Turbo Auto) for L4, R4, PL and PR on the
+  Buttons page. It repeats the button's function (about ten
+  presses a second) with a looping macro, so it uses one of the four macros. One press starts it and
+  another stops it (confirmed on a real controller, over the 2.4G receiver, with `u2gui` closed).
 * `u2gui`: a **Macros** page for the Ultimate 2 (build steps and pauses, save to PR/PL/L4/R4, read back, remove).
   Reading and saving from the page were confirmed on an Ultimate 2 (2.4G receiver, firmware 1.08), with
   macros on L4 and R4.
