@@ -148,6 +148,10 @@ u2gui
 - **Buttons**: click a button on the drawing, then choose its new function.
 - **LEDs**: pick the active theme, then click what to colour (theme colours, all custom LEDs, or a single LED on
   the drawing) and use the colour wheel.
+- **Turbo** (Buttons page, L4 R4 PL PR, experimental): three positions, *Off*, *Turbo Single* (not supported yet, disabled) and *Turbo Auto*: one press starts repeating
+  the button's function, another press stops it; a looping macro
+  (one of the profile's four). Not for LT, RT, Home or buttons with another macro. *Restore all buttons* does not
+  remove it: switch it off.
 - **Macros** (Ultimate 2, experimental): pick PR, PL, L4 or R4, build steps (buttons and duration) and pauses, then
   *Save macro to controller*. Nothing on this page is saved on its own. It plays once per press; saving here resets a
   repeat or interval set with `u2ctl`. LT, RT and sticks are not offered. *Backup* does not hold the steps

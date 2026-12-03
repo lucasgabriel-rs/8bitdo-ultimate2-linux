@@ -133,6 +133,16 @@ class Pages:
         self.map_combo = tk.BooleanVar()
         self.combo_row = tk.Frame(right, bg=TILE)               # packed only for buttons that can combine
         self.toggle(self.combo_row, _("Apertar vários ao mesmo tempo"), self.map_combo)
+        self.turbo_mode = tk.StringVar(value="off")          # "off" | "auto" ("single" is not supported yet)
+        self._turbo_job, self._turbo_syncing = None, False
+        self.turbo_row = tk.Frame(right, bg=TILE)               # packed only for buttons that can start a macro
+        tk.Label(self.turbo_row, text=_("Turbo"), bg=TILE, fg=FG, font=theme.font(10)).pack(anchor="w")
+        grid = self.chips(self.turbo_row, self.turbo_mode, [("off", _("Desligado")), ("single", _("Turbo Single")),
+                                                            ("auto", _("Turbo Auto"))], 3)[0]
+        grid.winfo_children()[1].set_enabled(False)
+        tk.Label(self.turbo_row, text=_("Auto: um toque liga, outro desliga. Single ainda não é suportado."), bg=TILE,
+                 fg=MUTED, font=theme.font(9)).pack(anchor="w")
+        self.turbo_mode.trace_add("write", lambda *_a: self.turbo_changed())
         self.map_chips = (tk.Frame(right, bg=TILE), None)
         self.map_chips[0].pack(fill="x")
         self.build_map_chips()
@@ -159,6 +169,7 @@ class Pages:
             parts = {x for x in self.map_choice.get().split("+") if x in config.COMBO_KEYS} ^ {value}
             value = "+".join(x for x in config.COMBO_KEYS if x in parts) or "None"
         self.map_choice.set(value)
+        self.turbo_follow()
 
     def map_help_text(self):
         if "P3" not in self.model.buttons:                # no L4/R4: only the back paddles

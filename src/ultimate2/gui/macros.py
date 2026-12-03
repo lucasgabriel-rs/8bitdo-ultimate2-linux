@@ -94,10 +94,11 @@ class Macros:
                                   fg=FG if lines else MUTED)
 
     # ------------------------------------------------------------ the controller
-    def _record(self):
-        """``(index, record)`` of the chosen button's macro in the shown profile, or ``(None, None)``."""
+    def _record(self, button=None):
+        """``(index, record)`` of the macro of ``button`` (default: the Macros page's choice) in the shown profile,
+        or ``(None, None)``."""
         s = self.doc["slots"][self.slot]
-        code = macro.CODES[macro.TRIGGERS[self.macro_button.get()]]
+        code = macro.CODES[macro.TRIGGERS[button or self.macro_button.get()]]
         if s["flag"] == "enabled" and s["macros"]["flag"] == "enabled":
             for i, r in enumerate(s["macros"]["records"]):
                 if r["max_steps"] and r["key_map"] == f"0x{code:08x}":
@@ -126,6 +127,8 @@ class Macros:
         index, record = self._record()
         if index is None:
             return
+        if macro.is_turbo(record):
+            self.macro_note.configure(text=_("Este botão está com Turbo (página Botões). Salvar aqui o substitui."))
         mode, slot, count = self.doc["gamepad_mode"], self.slot, min(record["max_steps"], macro.MAX_STEPS)
 
         def done(data):
@@ -204,3 +207,89 @@ class Macros:
                 self.macro_clear()
             self.set_status(message)
         self.run(_("Salvando no controle…"), job, done)
+
+    # ------------------------------------------------------------ turbo (the Buttons page switch)
+    def turbo_record(self, button=None):
+        """``(printed name, record)`` of the turbo on ``button`` (default: the selected one), or ``(None, None)``."""
+        name = next((n for n, b in macro.TRIGGERS.items() if b == (button or self.sel_btn)), None)
+        if name is None or self.doc is None or not self.model.macros:
+            return None, None
+        record = self._record(name)[1]
+        return (name, record) if macro.is_turbo(record) else (None, None)
+
+    def sync_turbo(self):
+        """Put the switch where the controller is."""
+        self._turbo_syncing = True
+        self.turbo_mode.set("off" if self.turbo_record()[0] is None else "auto")
+        self._turbo_syncing = False
+
+    def _settle_turbo(self):
+        """After a write (or its failure) show what really got saved."""
+        if self.busy:
+            self._turbo_job = self.after(50, self._settle_turbo)
+            return
+        self._turbo_job = None
+        self.sync_turbo()
+        self.refresh_mapping()
+
+    def _turbo_waits(self, action):
+        """While the app talks to the controller (it polls often), try ``action`` again shortly, on the same button."""
+        if not self.busy:
+            return False
+        button, slot = self.sel_btn, self.slot
+
+        def again():
+            self._turbo_job = None
+            if (self.sel_btn, self.slot) == (button, slot):
+                action()
+        if self._turbo_job:
+            self.after_cancel(self._turbo_job)
+        self._turbo_job = self.after(100, again)
+        return True
+
+    def turbo_changed(self):
+        """The user picked a position of the switch."""
+        if self._turbo_syncing or self._turbo_waits(self.turbo_changed):
+            return
+        on = self.turbo_mode.get() == "auto"
+        if on == (self.turbo_record()[0] is not None):          # already there
+            return
+        problem = self._set_turbo(on)
+        if problem:
+            self.set_status(problem, True)
+        self._settle_turbo()
+
+    def turbo_follow(self):
+        """The function of a turbo button changed: repeat the new one, or drop the turbo if it cannot repeat."""
+        if self.turbo_record()[0] is None or self._turbo_waits(self.turbo_follow):
+            return
+        keeps = macro.turbo_keys(self.v["keys"][self.sel_btn].get()) is not None
+        problem = self._set_turbo(keeps)
+        if problem:
+            self.set_status(problem, True)
+        elif not keeps:
+            self.set_status(_("Turbo desligado: essa função não pode repetir."), True)
+        self._settle_turbo()
+
+    def _set_turbo(self, on):
+        """Write or remove the turbo of the selected button; returns why not, or ``None`` once started."""
+        button = next(n for n, b in macro.TRIGGERS.items() if b == self.sel_btn)
+        keys = macro.turbo_keys(self.v["keys"][self.sel_btn].get())
+        if on and keys is None:
+            return _("Escolha antes uma função para repetir (A, B, X, Y, LB, RB, L3, R3, Select, Start ou as setas).")
+        if not self._can_write():
+            return self.status.cget("text") or None
+        record = self._record(button)[1]
+        doc = copy.deepcopy(self.doc)
+        if not on:                                # only asked for when the button has a turbo
+            macro.remove_macro(doc, self.slot, button)
+            self._write(doc, None, _("✓ Turbo desligado."))
+            return None
+        if record and not macro.is_turbo(record):
+            return _("Este botão já tem uma macro; remova-a na página Macros antes.")
+        section = doc["slots"][self.slot]["macros"]
+        if not record and section["flag"] == "enabled" and all(r["max_steps"] for r in section["records"]):
+            return _("As quatro macros deste perfil estão em uso.")
+        index = macro.set_macro(doc, self.slot, button, 2, macro.FOREVER, name=f"Turbo {button}")
+        self._write(doc, (index, macro.encode_steps(macro.turbo_steps(keys))), _("✓ Turbo ligado."))
+        return None

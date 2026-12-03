@@ -139,6 +139,9 @@ repeat counts above 1, intervals, the other starting buttons, sticks.
   keys (the key-code bits), triggers, left stick, right stick (`0x7F7F` at rest). Zero-padded to 32 bytes.
 * `sub = gamepad_mode << 8 | slot`. `0x102` reads (`total` = bytes wanted). `0x104` erases: header only, `len` =
   4096, `offset` = area. `0x103` writes chunks, `total` = absolute end. Then commit (`6`, `0x123`).
+* Repeat count `0xFFFFFFFF` loops: a 50 ms press + 50 ms gap on PL gave about ten presses a second. It is a toggle: it keeps
+  playing after release and stops when the button is pressed again. `special_flag` = 1 did not change that.
+  Turbo bits OR-ed into `mapping` do not work on firmware 1.08 (`A|0x800000` sends plain `A`, `A|0x1000000` nothing).
 * Not understood: how LT and RT are encoded in a step, so they are not offered.
 
 ## Live input
