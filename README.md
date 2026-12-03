@@ -148,6 +148,10 @@ u2gui
 - **Buttons**: click a button on the drawing, then choose its new function.
 - **LEDs**: pick the active theme, then click what to colour (theme colours, all custom LEDs, or a single LED on
   the drawing) and use the colour wheel.
+- **Macros** (Ultimate 2, experimental): pick PR, PL, L4 or R4, build steps (buttons and duration) and pauses, then
+  *Save macro to controller*. Nothing on this page is saved on its own. It plays once per press; saving here resets a
+  repeat or interval set with `u2ctl`. LT, RT and sticks are not offered. *Backup* does not hold the steps
+  (`u2ctl macro-backup` does; there is no command to restore that file yet).
 - **Profile** page: besides the profile settings, it holds the **interface language** (English or Brazilian
   Portuguese). The first run follows the system language; picking another one (here or in the selector next to
   **Backup**) restarts the window in it.
@@ -166,6 +170,11 @@ u2ctl apply cfg.json -n          # show what would change
 u2ctl apply cfg.json             # write, save to flash, verify
 u2ctl theme hotwheel             # active LED theme: dynamic | hotwheel | custom | off
 u2ctl restore orig.bin           # undo everything
+
+# macros, Ultimate 2 only; experimental (tried: macros on L4 and R4, 2.4G receiver, firmware 1.08)
+u2ctl macro-backup macros.bin    # the steps live outside the config record, `backup` does not hold them
+u2ctl macro 0 PR A:100 wait:200 B:100   # PR PL L4 R4; KEYS:milliseconds; --repeat N --interval MS; -n to preview
+u2ctl macro-remove 0 PR
 ```
 
 `apply` only writes the fields you changed; every other byte is kept exactly as read from the controller.

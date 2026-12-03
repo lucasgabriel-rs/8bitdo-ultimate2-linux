@@ -8,10 +8,12 @@ import struct
 import sys
 import time
 
-from . import discovery, models
-from .protocol import (BT_EXIT, BT_KNOCK, CHUNK, CONNECT_24G, CMD_COMMIT, CMD_GET_THEME, CMD_LIVE, CMD_READ,
+from . import discovery, macro, models
+from .macro import AREA
+from .protocol import (BT_EXIT, BT_KNOCK, CHUNK, CONNECT_24G, CMD_COMMIT, CMD_GET_THEME, CMD_MACRO_ERASE, CMD_MACRO_READ,
+                       CMD_MACRO_WRITE, CMD_LIVE, CMD_READ,
                        CMD_REPORT, CMD_SET_THEME, CMD_WRITE, LIVE_SUB, QUERY_VERSION, ANSWER_VERSION,
-                       QUERY_PAD, ANSWER_PAD, REPORT_SIZE, build_request, parse_info, parse_reply)
+                       QUERY_PAD, ANSWER_PAD, REPORT_SIZE, build_erase, build_request, parse_info, parse_reply)
 
 RETRIES = 30             # the app's retry count per chunk
 KNOCK_WAIT = 5.0         # seconds for a switched pad to come back as its config-mode device
@@ -344,6 +346,56 @@ class Device:
             self.report(True)
         if not ok:
             raise IOError("controller did not confirm the save")
+
+    # ------------------------------------------------------------ macro steps
+    ERASE_WAIT = 3.0     # seconds for the erase answer (as the app)
+
+    @property
+    def has_macros(self):
+        return self.model.macros
+
+    def read_macro(self, mode, slot, index, size):
+        """``size`` bytes of macro area ``index`` (0-3) of profile ``slot`` in gamepad ``mode``."""
+        buf, tries = bytearray(), 0
+        while len(buf) < size:
+            self.send(CMD_MACRO_READ, sub=mode << 8 | slot, total=size, offset=index * AREA + len(buf),
+                      length=min(CHUNK, size - len(buf)))
+            r = self.recv(CMD_MACRO_READ)
+            if not r or r[0] == 0:
+                tries += 1
+                if tries >= RETRIES:
+                    raise IOError(f"macro read failed at offset {len(buf)}")
+                continue
+            tries = 0
+            buf += r[1]
+        return bytes(buf[:size])
+
+    def write_macro(self, mode, slot, index, data):
+        """Erase macro area ``index``, write ``data`` there and save it."""
+        sub, base = mode << 8 | slot, index * AREA
+        self.report(False)
+        try:
+            os.write(self.fd, build_erase(sub, base, AREA, self.model.prefixed))
+            if self.recv(CMD_MACRO_ERASE, timeout=self.ERASE_WAIT) is None:
+                raise IOError("controller did not confirm the macro erase")
+            off, tries = 0, 0
+            while off < len(data):
+                self.send(CMD_MACRO_WRITE, sub=sub, data=data[off:off + CHUNK], total=base + len(data),
+                          offset=base + off)
+                r = self.recv(CMD_MACRO_WRITE)
+                if not r or r[0] == 0:
+                    tries += 1
+                    if tries >= RETRIES:
+                        raise IOError(f"macro write failed at offset {off}")
+                    continue
+                tries = 0
+                off += r[0]
+            time.sleep(0.1)
+            self.send(CMD_COMMIT, sub=self.model.commit_key, with_crc=False)
+            if self.recv(CMD_COMMIT, timeout=self.model.save_wait) is None:
+                raise IOError("controller did not confirm the save")
+        finally:
+            self.report(True)
 
 
 def leave_config_mode():

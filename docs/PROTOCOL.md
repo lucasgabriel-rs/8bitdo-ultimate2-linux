@@ -126,6 +126,21 @@ as their OR (`A+B` = `0x3000`). Confirmed on a real Ultimate 2
 `0x1` invert LS X, `0x2` invert LS Y, `0x4` invert RS X, `0x8` invert RS Y, `0x10` swap sticks, `0x80` swap
 triggers, `0x100` swap LS/d-pad, `0x8000` trigger rumble. Other bits are not fully understood; tools must preserve them.
 
+## Macros
+
+Read from *8BitDo Ultimate Software V2* 1.38. Confirmed on a real Ultimate 2 (firmware 1.08, 2.4G receiver): erase,
+write and read-back, a macro on R4 saved from `u2gui` (`X`, pause, `Y`), and a macro on L4 playing `A` 300 ms, pause 300 ms, `B` 300 ms with those timings. Not tried:
+repeat counts above 1, intervals, the other starting buttons, sticks.
+
+* Header: in the config record (`500 + 216s`): `u32` flag, `u8` number of macros, 3 padding bytes, four 52-byte
+  records: name (32), `u8` gamepad mode, `u8` special flag (0), `u16` steps, `u16` offset (`i * 4096`), 2 padding,
+  `u32` starting button (its `P1`..`P4` key code), `u32` repeat count, `u32` interval in ms.
+* Steps: outside the record, area `i` (0-3) at `i * 4096`, up to 200 steps of 10 bytes: five `u16` — duration in ms,
+  keys (the key-code bits), triggers, left stick, right stick (`0x7F7F` at rest). Zero-padded to 32 bytes.
+* `sub = gamepad_mode << 8 | slot`. `0x102` reads (`total` = bytes wanted). `0x104` erases: header only, `len` =
+  4096, `offset` = area. `0x103` writes chunks, `total` = absolute end. Then commit (`6`, `0x123`).
+* Not understood: how LT and RT are encoded in a step, so they are not offered.
+
 ## Live input
 
 With `xpad`, `/dev/input/jsN` reports 11 buttons (`A B X Y LB RB Select Start Home L3 R3`) and 8 axes (LX, LY, LT, RX,

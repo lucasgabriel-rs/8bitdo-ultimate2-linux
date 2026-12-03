@@ -24,6 +24,7 @@ class Model:
     leds: bool = True
     gyro: bool = True
     xinput_rumble: bool = True
+    macros: bool = False            # button macros as in ultimate2.macro
     pad_status: bool = True          # a 2.4G dongle can report the controller behind it
     header_crc: bool = True          # requests carry the CRC of their data (else that u16 is 0: a u32 length)
     reports: bool = True             # understands CMD_REPORT (input reports off/on)
@@ -36,7 +37,7 @@ class Model:
 
 
 ULTIMATE2 = Model("ultimate2", "Ultimate 2 Wireless", "Ultimate 2", protocol.CFG_SIZE, protocol.COMMIT_KEY,
-                  tuple(config.BUTTONS))
+                  tuple(config.BUTTONS), macros=True)
 ULTIMATE_BT = Model("ultimate_bt", "Ultimate Bluetooth", "Ultimate Bluetooth", protocol.CFG_SIZE_BT,
                     protocol.COMMIT_KEY_BT, tuple(config.BUTTONS_BT), prefixed=True, session=True,
                     info_by_version=True, knock="rumble", live_by_query=True, whole_writes=True, leds=False, gyro=False,

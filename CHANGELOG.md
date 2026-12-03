@@ -4,6 +4,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+* `u2gui`: a **Macros** page for the Ultimate 2 (build steps and pauses, save to PR/PL/L4/R4, read back, remove).
+  Reading and saving from the page were confirmed on an Ultimate 2 (2.4G receiver, firmware 1.08), with
+  macros on L4 and R4.
+* Macros for PR, PL, L4 and R4 of the Ultimate 2 from the command line (`u2ctl macro`, `macro-remove`,
+  `macro-backup`). Experimental: one macro (`A:300 wait:300 B:300` on L4) was confirmed on an Ultimate 2,
+  firmware 1.08, over the 2.4G receiver; repeat, interval and the other buttons were not tried.
 * Button combos (`A+B` on PR confirmed on an Ultimate 2, firmware 1.08, over the 2.4G receiver): L4, R4, PL and PR can send several buttons at
   once ("Press several at once" on the button page; `"A+B"` in `u2ctl dump`/`apply`). A stored combo is no longer
   replaced by the default when `u2gui` saves.

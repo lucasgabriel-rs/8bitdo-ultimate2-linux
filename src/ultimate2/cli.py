@@ -4,7 +4,7 @@ import json
 import struct
 import sys
 
-from . import battery, config, device, discovery, keepalive, models
+from . import battery, config, device, discovery, keepalive, macro, models
 from .mensagens import tr
 from .protocol import PID_BT_XINPUT, PIDS, THEMES, VID
 
@@ -36,6 +36,19 @@ def parser():
     p = sub.add_parser("backup", help=tr("save raw config record"))
     p.add_argument("file")
     p = sub.add_parser("restore", help=tr("write raw config record"))
+    p.add_argument("file")
+    p = sub.add_parser("macro", help=tr("put a macro on a back or extra button (Ultimate 2)"))
+    p.add_argument("slot", type=int, choices=range(3))
+    p.add_argument("button", choices=list(macro.TRIGGERS))
+    p.add_argument("steps", nargs="+", metavar="KEYS:MS", help=tr("e.g. A:100 wait:200 A+B:50"))
+    p.add_argument("--repeat", type=int, default=1)
+    p.add_argument("--interval", type=int, default=0)
+    p.add_argument("-n", "--dry-run", action="store_true")
+    p = sub.add_parser("macro-remove", help=tr("remove the macro of a button"))
+    p.add_argument("slot", type=int, choices=range(3))
+    p.add_argument("button", choices=list(macro.TRIGGERS))
+    p.add_argument("-n", "--dry-run", action="store_true")
+    p = sub.add_parser("macro-backup", help=tr("save the macro steps of every profile to a new file"))
     p.add_argument("file")
     return ap
 
@@ -139,6 +152,8 @@ def _run(a, dev):
             if not config.same(new, dev.read_config(), layout):
                 fail("verify failed: controller config differs from what was written")
             out("saved and verified")
+    elif a.cmd.startswith("macro"):
+        _macro(a, dev)
     elif a.cmd == "theme":
         if not dev.model.leds:
             fail("this controller has no LED themes")
@@ -160,3 +175,42 @@ def _run(a, dev):
         if not config.same(data, dev.read_config(), layout):
             fail("verify failed: controller config differs from the backup")
         out("restored")
+
+
+def _macro(a, dev):
+    if not dev.has_macros:
+        fail("macros are supported only on the Ultimate 2")
+    cur = dev.read_config()
+    doc = config.decode(cur)
+    mode = doc["gamepad_mode"]
+    if a.cmd == "macro-backup":
+        data = b"".join(dev.read_macro(mode, slot, i, macro.BACKUP_SIZE) for slot in range(3) for i in range(4))
+        with open(a.file, "xb") as f:          # never over an earlier backup
+            f.write(data)
+        out(f"saved {len(data)} bytes to {a.file}")
+        return
+    steps = None
+    try:
+        if a.cmd == "macro":
+            parsed = [macro.parse_step(s) for s in a.steps]
+            steps = macro.encode_steps(parsed)
+            index = macro.set_macro(doc, a.slot, a.button, len(parsed), a.repeat, a.interval)
+        else:
+            macro.remove_macro(doc, a.slot, a.button)
+    except ValueError as e:
+        fail(str(e))
+    new, changed = config.encode(doc, cur)
+    out("changed:")
+    for line in changed or [tr("(nothing)")]:
+        print("  " + line)
+    if a.dry_run:
+        return
+    if steps:                                  # steps first: a failure leaves the header as it was
+        dev.write_macro(mode, a.slot, index, steps)
+        if dev.read_macro(mode, a.slot, index, len(steps)) != steps:
+            fail("verify failed: the macro steps differ from what was written")
+    if changed:
+        dev.write_config(new)
+        if not config.same(new, dev.read_config()):
+            fail("verify failed: controller config differs from what was written")
+    out("saved and verified")
