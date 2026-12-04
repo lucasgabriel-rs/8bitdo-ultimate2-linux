@@ -220,11 +220,7 @@ class ControllerView:
         P = lambda *xy: [v * s for v in xy]
         stroke = dict(outline=FG, disabledoutline=theme.MUTED, width=w)
         ink = dict(fill=FG, disabledfill=theme.MUTED)
-        if kind == "macros":                       # a list with a "play" mark
-            c.create_polygon(P(x - 12, y - 9, x - 12, y + 9, x - 2, y), fill=FG, disabledfill=theme.MUTED)
-            for dy in (-7, 0, 7):
-                c.create_line(P(x + 2, y + dy, x + 13, y + dy), **ink)
-        elif kind == "buttons":
+        if kind == "buttons":
             for dx, dy in ((0, -9), (0, 9), (-9, 0), (9, 0)):
                 c.create_oval(P(x + dx - 4, y + dy - 4, x + dx + 4, y + dy + 4), **stroke)
         elif kind == "sticks":
@@ -312,7 +308,7 @@ class ControllerView:
     def select_button(self, name):
         self.sel_btn = name
         current = self.v["keys"][name].get()
-        self.map_combo.set("+" in current)
+        self.map_combo.set("+" in current and self.can_combine())
         if self.can_combine():
             self.combo_row.pack(fill="x", before=self.map_chips[0])
         else:

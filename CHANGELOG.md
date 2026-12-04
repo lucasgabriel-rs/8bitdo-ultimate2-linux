@@ -4,6 +4,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+* `u2gui`, Macro tab: steps can be moved up and down and removed one by one; the step duration can be typed.
+* `u2gui`: the macros moved into the **Buttons** page, which now has two tabs (*Button Mapping* and *Macro*). The
+  button-combo option ("Press several at once") is hidden: the buttons arrive at the same instant, which some games
+  do not read like an ordered press. Stored combos are kept, and `u2ctl` still accepts `"A+B"`.
 * `u2gui`: a **Turbo** switch (Off / Turbo Single, disabled for now / Turbo Auto) for L4, R4, PL and PR on the
   Buttons page. It repeats the button's function (about ten
   presses a second) with a looping macro, so it uses one of the four macros. One press starts it and

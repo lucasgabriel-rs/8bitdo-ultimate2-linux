@@ -138,11 +138,12 @@ def test_failed_write_puts_the_switch_back(tapp, monkeypatch, dlg):
     assert dlg.errors and tapp.turbo_mode.get() == "off"
 
 
-def test_macros_page_says_the_button_has_turbo(tapp):
+def test_macro_tab_says_the_button_has_turbo(tapp):
     turn(tapp, True)
     tapp.macro_clear()
     tapp.macro_button.set("PL")
-    tapp.show("macros")
+    tapp.show("buttons")
+    tapp.buttons_tab.set("macro")
     pump(tapp)
     assert "Turbo" in tapp.macro_note.cget("text")
     tapp.macro_button.set("L4")
