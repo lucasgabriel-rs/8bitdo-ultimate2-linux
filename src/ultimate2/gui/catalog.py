@@ -2,7 +2,7 @@
 from .. import config
 
 SECTIONS = [("Botões", "buttons"), ("Analógicos", "sticks"), ("Gatilhos", "triggers"), ("Vibração", "rumble"),
-            ("Giroscópio", "gyro"), ("LEDs", "leds"), ("Macros", "macros"), ("Perfil", "profile")]
+            ("Giroscópio", "gyro"), ("LEDs", "leds"), ("Perfil", "profile")]
 
 # functions a button can be remapped to, in display order
 KEY_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3", "Select", "Start", "Home", "Menu", "Screenshot",
@@ -26,8 +26,7 @@ LED_TARGETS = [("dyn_color", "Dinâmico · cor", 2), ("dyn_bg", "Dinâmico · fu
 
 def sections(model):
     """The pages ``model`` (:mod:`ultimate2.models`) has: no gyro or LED page where it lacks them."""
-    return [x for x in SECTIONS if (model.gyro or x[1] != "gyro") and (model.leds or x[1] != "leds")
-            and (model.macros or x[1] != "macros")]
+    return [x for x in SECTIONS if (model.gyro or x[1] != "gyro") and (model.leds or x[1] != "leds")]
 
 
 # names printed on each controller where they differ from the internal ones (the Ultimate Bluetooth prints P1/P2)
@@ -43,6 +42,9 @@ LIVE_BITS = {"ultimate_bt": {0x2000: "A", 0x1000: "B", 0x10: "X", 0x20: "Y", 0x4
 
 # buttons the interface lets combine several functions, per model (empty: that model has no combo option)
 COMBO_BUTTONS = {"ultimate2": ("P1", "P2", "P3", "P4")}
+# the combo option is hidden: the buttons arrive at the same instant, which games do not read like an ordered press.
+# The code stays; a combo already stored is still shown and kept
+COMBO_IN_UI = False
 
 
 def is_combo(model_key, value):

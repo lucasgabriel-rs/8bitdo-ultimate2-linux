@@ -152,8 +152,9 @@ u2gui
   the button's function, another press stops it; a looping macro
   (one of the profile's four). Not for LT, RT, Home or buttons with another macro. *Restore all buttons* does not
   remove it: switch it off.
-- **Macros** (Ultimate 2, experimental): pick PR, PL, L4 or R4, build steps (buttons and duration) and pauses, then
-  *Save macro to controller*. Nothing on this page is saved on its own. It plays once per press; saving here resets a
+- **Macro** tab of the Buttons page (Ultimate 2, experimental): pick PR, PL, L4 or R4, build steps (buttons and duration) and pauses, then
+  *Save macro to controller*. The duration can be dragged (20 to 2000 ms) or typed (1 to 65535 ms);
+  each listed step can be moved up or down or removed. Nothing on this page is saved on its own. It plays once per press; saving here resets a
   repeat or interval set with `u2ctl`. LT, RT and sticks are not offered. *Backup* does not hold the steps
   (`u2ctl macro-backup` does; there is no command to restore that file yet).
 - **Profile** page: besides the profile settings, it holds the **interface language** (English or Brazilian

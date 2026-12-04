@@ -22,7 +22,7 @@ class Editor:
             self._load(s)
         finally:
             self._loading = False
-        if self.page == "macros":                 # another profile or a fresh read: show its macro
+        if self.macros_visible():                 # another profile or a fresh read: show its macro
             self.refresh_macro()
 
     def _load(self, s):

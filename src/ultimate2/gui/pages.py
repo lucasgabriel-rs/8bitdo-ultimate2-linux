@@ -3,6 +3,7 @@ import tkinter as tk
 
 from . import i18n, theme
 from .. import config
+from . import catalog
 from .catalog import COMBO_BUTTONS, GYRO_KEYS, KEY_NAMES_FOR, LED_TARGETS, SECTIONS
 from .drawing import rounded
 from .geometry import HEIGHT, HOME_OFFSET, WIDTH
@@ -114,6 +115,31 @@ class Pages:
         return page
 
     def _p_buttons(self, p):
+        """Two tabs: the button mapping and, for models that have them, the macros."""
+        s = self.s
+        self.buttons_tab = tk.StringVar(value="map")
+        self.tab_bar = tk.Frame(p, bg=BG)
+        self.tab_bar.pack(fill="x", padx=int(6 * s))
+        self.chips(self.tab_bar, self.buttons_tab, [("map", _("Mapeamento de Botões")), ("macro", _("Macro"))], 2)
+        self.map_frame = tk.Frame(p, bg=BG)
+        self.macro_frame = tk.Frame(p, bg=BG)
+        self.map_frame.pack(fill="both", expand=True)
+        self._p_mapping(self.map_frame)
+        self._p_macros(self.macro_frame)
+        self.buttons_tab.trace_add("write", lambda *_a: self.show_tab())
+
+    def show_tab(self):
+        macros = self.buttons_tab.get() == "macro"
+        hidden, shown = (self.map_frame, self.macro_frame) if macros else (self.macro_frame, self.map_frame)
+        hidden.pack_forget()
+        shown.pack(fill="both", expand=True)
+        if macros:
+            self.refresh_macro()
+
+    def macros_visible(self):
+        return self.page == "buttons" and self.buttons_tab.get() == "macro"
+
+    def _p_mapping(self, p):
         s = self.s
         left = tk.Frame(p, bg=BG)
         left.pack(side="left", fill="y", padx=(0, int(16 * s)))
@@ -161,7 +187,7 @@ class Pages:
                                                selected=lambda current, value: value in current.split("+"))[1])
 
     def can_combine(self):
-        return self.sel_btn in COMBO_BUTTONS.get(self.model.key, ())
+        return catalog.COMBO_IN_UI and self.sel_btn in COMBO_BUTTONS.get(self.model.key, ())
 
     def pick_function(self, value):
         """A click on a function: in combo mode it adds to (or removes from) the button's functions."""
@@ -302,7 +328,7 @@ class Pages:
             page.pack_forget()
         self.pages[name].pack(fill="both", expand=True)
         self.page = name
-        if name == "macros":
+        if self.macros_visible():
             self.refresh_macro()
 
     def select_slot(self, i, gather=True):

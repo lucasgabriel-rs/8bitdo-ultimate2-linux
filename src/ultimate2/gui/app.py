@@ -139,6 +139,12 @@ class App(Pages, ControllerView, Editor, DeviceSync, PadInput, Macros, tk.Tk):
         else:
             self.xr_card.pack(side="left", fill="both", expand=True, padx=int(6 * self.s), pady=int(6 * self.s))
         self.map_help.configure(text=self.map_help_text())
+        if model.macros:
+            self.tab_bar.pack(fill="x", padx=int(6 * self.s), before=self.map_frame if self.map_frame.winfo_manager()
+                              else self.macro_frame)
+        else:
+            self.buttons_tab.set("map")
+            self.tab_bar.pack_forget()
         self.build_map_chips()
         if self.sel_btn not in self.buttons:
             self.sel_btn = "A"
@@ -280,8 +286,7 @@ class App(Pages, ControllerView, Editor, DeviceSync, PadInput, Macros, tk.Tk):
             self.preview_tip.bind(widget, _("Não é possível ler nem restaurar backups no DInput sem fio.") + " " + reconnect)
         self.preview_tip.bind(self.home_canvas, _("Teste os botões e analógicos aqui.") + " " + reconnect)
         builders = {"buttons": self._p_buttons, "sticks": self._p_sticks, "triggers": self._p_triggers,
-                    "rumble": self._p_rumble, "gyro": self._p_gyro, "leds": self._p_leds, "profile": self._p_profile,
-                    "macros": self._p_macros}
+                    "rumble": self._p_rumble, "gyro": self._p_gyro, "leds": self._p_leds, "profile": self._p_profile}
         for title, key in SECTIONS:
             page = tk.Frame(body, bg=BG)
             top = tk.Frame(page, bg=BG, height=int(46 * s))

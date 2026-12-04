@@ -14,18 +14,25 @@ def chip(app, holder, text):
 
 
 def press(app, text):
-    click(app, chip(app, app.pages["macros"], text))
+    click(app, chip(app, app.macro_frame, text))
+
+
+def open_tab(app):
+    app.show("buttons")
+    app.buttons_tab.set("macro")
 
 
 @pytest.fixture
 def mapp(mk):
-    """App on the Macros page with profile 1 enabled."""
+    """App on the Macro tab of the Buttons page with profile 1 enabled."""
     a = mk(cfg_with(0, mode=3))
     a.macro_keys.clear()                                          # the App is shared between tests
     a.macro_clear()
+    a.macro_ms.set(100)
+    a.macro_ms_text.set("100")
     a.macro_button.set("L4")
     a.paint_keys()
-    a.show("macros")
+    open_tab(a)
     pump(a)
     return a
 
@@ -37,13 +44,41 @@ def add(app, keys, ms):
     press(app, "Adicionar passo" if keys else "Adicionar pausa")
 
 
+def listed(app):
+    """The steps as the page lists them."""
+    return [row[0].cget("text") for row in app.macro_rows]
+
+
 def record(app, i=0):
     return config.decode(app.base)["slots"][0]["macros"]["records"][i]
 
 
-def test_only_models_with_macros_have_the_page():
-    assert "macros" in [k for _t, k in catalog.sections(models.ULTIMATE2)]
-    assert "macros" not in [k for _t, k in catalog.sections(models.ULTIMATE_BT)]
+def test_macros_are_a_tab_of_the_buttons_page(mk):
+    a = mk(cfg_with(0, mode=3))
+    assert "macros" not in a.pages and "macros" not in [k for _t, k in catalog.SECTIONS]
+    a.show("buttons")
+    a.buttons_tab.set("map")
+    tabs = {w.text: w for w in walk(a.tab_bar) if isinstance(w, widgets.Pill)}
+    assert list(tabs) == ["Mapeamento de Botões", "Macro"]
+    assert a.map_frame.winfo_manager() == "pack" and a.macro_frame.winfo_manager() == ""
+    click(a, tabs["Macro"])
+    assert a.macro_frame.winfo_manager() == "pack" and a.map_frame.winfo_manager() == "" and a.macros_visible()
+    click(a, tabs["Mapeamento de Botões"])
+    assert a.map_frame.winfo_manager() == "pack" and not a.macros_visible()
+
+
+def test_models_without_macros_have_only_the_mapping(mk):
+    a = mk(cfg_with(0, mode=3))
+    a.show("buttons")
+    a.buttons_tab.set("macro")
+    pump(a)
+    try:
+        a.set_model(models.ULTIMATE_BT)
+        assert a.tab_bar.winfo_manager() == "" and a.buttons_tab.get() == "map"
+        assert a.map_frame.winfo_manager() == "pack"
+    finally:
+        a.set_model(models.ULTIMATE2)
+    assert a.tab_bar.winfo_manager() == "pack"
 
 
 def test_steps_are_listed_and_edited(mapp):
@@ -51,13 +86,12 @@ def test_steps_are_listed_and_edited(mapp):
     add(mapp, [], 250)
     assert mapp.macro_steps == [(100, 0x3000), (250, 0)]
     assert not mapp.macro_keys                                    # selection is cleared after each step
-    text = mapp.macro_list.cget("text")
-    assert "1. A + B — 100 ms" in text and "2. pausa — 250 ms" in text
+    assert listed(mapp) == ["1. A + B — 100 ms", "2. pausa — 250 ms"]
     press(mapp, "Apagar último")
     assert mapp.macro_steps == [(100, 0x3000)]
     press(mapp, "Limpar")
     press(mapp, "Apagar último")
-    assert mapp.macro_steps == [] and "Nenhum passo" in mapp.macro_list.cget("text")
+    assert mapp.macro_steps == [] and listed(mapp) == [] and "Nenhum passo" in mapp.macro_empty.cget("text")
 
 
 def test_key_chip_toggles_and_a_step_needs_a_key(mapp):
@@ -74,7 +108,7 @@ def test_steps_are_limited(mapp):
 
 
 def test_save_writes_steps_and_header_then_reads_them_back(mapp, fake, dlg):
-    chip_pr = chip(mapp, mapp.pages["macros"], "PR")
+    chip_pr = chip(mapp, mapp.macro_frame, "PR")
     click(mapp, chip_pr)
     pump(mapp)
     add(mapp, ["A"], 300)
@@ -85,7 +119,7 @@ def test_save_writes_steps_and_header_then_reads_them_back(mapp, fake, dlg):
     assert record(mapp)["key_map"] == "0x02000000" and record(mapp)["max_steps"] == 2
     assert "✓" in mapp.status.cget("text") and not dlg.errors
     mapp.macro_steps = []
-    click(mapp, chip(mapp, mapp.pages["macros"], "L4"))            # no macro there
+    click(mapp, chip(mapp, mapp.macro_frame, "L4"))            # no macro there
     pump(mapp)
     assert mapp.macro_steps == []
     click(mapp, chip_pr)
@@ -170,11 +204,22 @@ def test_failed_write_keeps_the_old_header(mapp, monkeypatch, dlg):
     assert mapp.base == before and dlg.errors
 
 
-def test_long_lists_show_the_newest_steps(mapp):
-    mapp.macro_steps = [(10, 0)] * 15
-    mapp.show_steps()
-    lines = mapp.macro_list.cget("text").splitlines()
-    assert lines[0] == "…" and len(lines) == 13 and lines[-1].startswith("15.")
+def pill(app, text):
+    return next(w for w in walk(app.macro_pager) if isinstance(w, widgets.Pill) and w.text == text)
+
+
+def test_long_lists_are_paged_and_start_at_the_newest(mapp):
+    assert mapp.macro_pager.winfo_manager() == ""
+    mapp.macro_steps = [(10 + i, 0) for i in range(20)]
+    mapp.show_steps(19)
+    assert len(mapp.macro_rows) == 8 and listed(mapp)[-1].startswith("20.") and mapp.macro_pager.winfo_manager() == "pack"
+    click(mapp, pill(mapp, "▲ anteriores"))
+    assert listed(mapp)[0].startswith("5.")
+    click(mapp, pill(mapp, "▲ anteriores"))
+    click(mapp, pill(mapp, "▲ anteriores"))
+    assert listed(mapp)[0].startswith("1.")
+    click(mapp, pill(mapp, "▼ próximos"))
+    assert listed(mapp)[0].startswith("9.")
 
 
 def test_all_four_macros_in_use(mapp):
@@ -217,7 +262,7 @@ def test_new_steps_with_the_same_header_only_write_the_area(mapp, fake):
 
 def test_unsaved_steps_survive_changing_button_and_reloading(mapp):
     add(mapp, ["A"], 50)
-    click(mapp, chip(mapp, mapp.pages["macros"], "PR"))
+    click(mapp, chip(mapp, mapp.macro_frame, "PR"))
     pump(mapp)
     mapp.read_device()
     pump(mapp)
@@ -225,3 +270,58 @@ def test_unsaved_steps_survive_changing_button_and_reloading(mapp):
     press(mapp, "Limpar")
     mapp.refresh_macro()
     assert mapp.macro_steps == [] and not mapp.macro_note.cget("text")
+
+
+def three(app):
+    add(app, ["A"], 10)
+    add(app, ["B"], 20)
+    add(app, ["X"], 30)
+
+
+def test_steps_move_up_and_down_without_deleting(mapp):
+    three(mapp)
+    click(mapp, mapp.macro_rows[2][1])                          # third step up
+    assert mapp.macro_steps == [(10, 0x2000), (30, 0x10), (20, 0x1000)] and mapp.macro_dirty
+    click(mapp, mapp.macro_rows[0][2])                          # first step down
+    assert [ms for ms, _k in mapp.macro_steps] == [30, 10, 20]
+    assert listed(mapp)[0] == "1. X — 30 ms"
+    assert not mapp.macro_rows[0][1].enabled and not mapp.macro_rows[2][2].enabled
+    click(mapp, mapp.macro_rows[0][1])                          # already first
+    click(mapp, mapp.macro_rows[2][2])                          # already last
+    assert [ms for ms, _k in mapp.macro_steps] == [30, 10, 20]
+    click(mapp, mapp.macro_rows[1][3])                          # remove one in the middle
+    assert [ms for ms, _k in mapp.macro_steps] == [30, 20] and mapp.macro_dirty
+
+
+def test_moving_across_a_page_keeps_the_step_in_view(mapp):
+    mapp.macro_steps = [(10 + i, 0) for i in range(10)]
+    mapp.show_steps(0)
+    click(mapp, mapp.macro_rows[7][2])                          # 8th goes to the 9th place
+    assert "9. pausa — 17 ms" in listed(mapp)
+
+
+def test_moved_steps_are_saved_in_the_new_order(mapp, fake):
+    three(mapp)
+    click(mapp, mapp.macro_rows[2][1])
+    press(mapp, "Salvar macro no controle")
+    pump(mapp)
+    assert bytes(fake.macros[3, 0][:32]) == macro.encode_steps([(10, 0x2000), (30, 0x10), (20, 0x1000)])
+
+
+def test_duration_can_be_typed(mapp):
+    mapp.macro_ms_text.set("5000")                               # past the end of the slider
+    assert mapp.macro_ms.get() == 5000
+    press(mapp, "Adicionar pausa")
+    assert mapp.macro_steps == [(5000, 0)]
+    mapp.macro_ms.set(120)                                       # moving the slider updates the field
+    assert mapp.macro_ms_text.get() == "120"
+    mapp.macro_ms_text.set("7")
+    press(mapp, "Adicionar pausa")
+    assert mapp.macro_steps[-1] == (7, 0)
+
+
+@pytest.mark.parametrize("typed", ["", "abc", "0", "65536", "-5", "1.5"])
+def test_a_bad_typed_duration_adds_nothing(mapp, typed):
+    mapp.macro_ms_text.set(typed)
+    press(mapp, "Adicionar pausa")
+    assert mapp.macro_steps == [] and "65535" in mapp.status.cget("text")

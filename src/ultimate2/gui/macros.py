@@ -1,4 +1,4 @@
-"""Mixin: the Macros page. Unlike the other pages nothing here is saved on its own: a macro is written (steps first,
+"""Mixin: the Macro tab of the Buttons page, and the Turbo switch. Unlike the other pages nothing here is saved on its own: a macro is written (steps first,
 then the header) only by its save and remove buttons."""
 import copy
 import tkinter as tk
@@ -7,8 +7,16 @@ from .. import config, macro
 from . import theme
 from .i18n import _
 from .theme import ACCENT, BG, FG, MUTED, TILE, TILE_HI, WARN
+from .widgets import Pill, field
 
 BITS = {n: macro.STEP_KEYS[n.lower()] for n in config.COMBO_KEYS if n.lower() in macro.STEP_KEYS}
+
+PAGE = 8                 # steps listed at a time
+
+
+def _valid_ms(text):
+    """``text`` as a step duration, or ``None``."""
+    return int(text) if text.isdigit() and 0 < int(text) <= 0xFFFF else None
 
 
 class Macros:
@@ -39,15 +47,31 @@ class Macros:
             self.macro_key_box.columnconfigure(col, weight=1)
         self.slider(c, _("Duração"), self.macro_ms, 20, 2000, lambda v: f"{v} ms")
         r = tk.Frame(c, bg=TILE)
+        r.pack(fill="x", pady=(0, int(8 * s)))
+        tk.Label(r, text=_("Ou digite o tempo (ms)"), bg=TILE, fg=MUTED, font=theme.font(9)).pack(side="left",
+                                                                                          padx=(0, int(8 * s)))
+        self.macro_ms_text = tk.StringVar(value=str(self.macro_ms.get()))
+        field(r, self.macro_ms_text, 6, theme.font(10), s).master.pack(side="left")
+        self.macro_ms_text.trace_add("write", lambda *_a: self.typed_ms())
+        self.macro_ms.trace_add("write", lambda *_a: self.slid_ms())
+        r = tk.Frame(c, bg=TILE)
         r.pack(fill="x")
         self.button(r, _("Adicionar passo"), lambda: self.macro_add(False)).pack(side="left", padx=(0, int(8 * s)))
         self.button(r, _("Adicionar pausa"), lambda: self.macro_add(True)).pack(side="left")
         c = self.card(cols, _("Passos"), side="left")
-        self.macro_list = tk.Label(c, bg=TILE, fg=FG, font=theme.font(10), justify="left", anchor="nw")
-        self.macro_list.pack(fill="both", expand=True, anchor="w")
+        self.macro_list = tk.Frame(c, bg=TILE)
+        self.macro_list.pack(fill="x")
+        self.macro_empty = tk.Label(c, text=_("Nenhum passo ainda."), bg=TILE, fg=MUTED, font=theme.font(10))
+        self.macro_rows, self.macro_top = [], 0      # shown rows: (label, up, down, remove); first step shown
+        self.macro_pager = tk.Frame(c, bg=TILE)
+        for text, move in ((_("▲ anteriores"), -PAGE), (_("▼ próximos"), PAGE)):
+            self.button(self.macro_pager, text, lambda m=move: self.show_steps(top=self.macro_top + m)).pack(
+                side="left", padx=(0, int(8 * s)))
+        self.macro_buttons = tk.Frame(c, bg=TILE)
+        self.macro_buttons.pack(anchor="w", pady=(int(8 * s), 0))
         for text, cmd in ((_("Apagar último"), self.macro_pop), (_("Limpar"), self.macro_clear),
                           (_("Salvar macro no controle"), self.macro_save), (_("Remover macro"), self.macro_remove)):
-            self.button(c, text, cmd).pack(anchor="w", pady=int(3 * s))
+            self.button(self.macro_buttons, text, cmd).pack(anchor="w", pady=int(3 * s))
         self.macro_button.trace_add("write", lambda *_a: self.refresh_macro())
         self.show_steps()
 
@@ -61,6 +85,16 @@ class Macros:
             on = name in self.macro_keys
             chip.set(fill=ACCENT if on else TILE_HI, fg=BG if on else FG)
 
+    def typed_ms(self):
+        """The typed duration moves the slider as soon as it is a valid one."""
+        ms = _valid_ms(self.macro_ms_text.get())
+        if ms and ms != self.macro_ms.get():
+            self.macro_ms.set(ms)
+
+    def slid_ms(self):
+        if _valid_ms(self.macro_ms_text.get()) != self.macro_ms.get():
+            self.macro_ms_text.set(str(self.macro_ms.get()))
+
     def macro_add(self, pause):
         if not pause and not self.macro_keys:
             self.set_status(_("Escolha pelo menos um botão para o passo."), True)
@@ -68,30 +102,73 @@ class Macros:
         if len(self.macro_steps) >= macro.MAX_STEPS:
             self.set_status(_("A macro já tem o máximo de {} passos.").format(macro.MAX_STEPS), True)
             return
+        ms = _valid_ms(self.macro_ms_text.get())
+        if not ms:
+            self.set_status(_("Digite um tempo de 1 a 65535 ms."), True)
+            return
         bits = 0 if pause else sum(BITS[n] for n in self.macro_keys)
-        self.macro_steps.append((self.macro_ms.get(), bits))
+        self.macro_steps.append((ms, bits))
         self.macro_dirty = True
         if not pause:
             self.macro_keys = set()
             self.paint_keys()
-        self.show_steps()
+        self.show_steps(len(self.macro_steps) - 1)
 
     def macro_pop(self):
-        del self.macro_steps[-1:]
+        self.remove_step(len(self.macro_steps) - 1)
+
+    def remove_step(self, i):
+        if 0 <= i < len(self.macro_steps):
+            del self.macro_steps[i]
         self.macro_dirty = bool(self.macro_steps)
-        self.show_steps()
+        self.show_steps(i - 1)
+
+    def move_step(self, i, to):
+        """Swap step ``i`` with its neighbour at ``to`` (-1 up, +1 down)."""
+        j = i + to
+        steps = self.macro_steps
+        steps[i], steps[j] = steps[j], steps[i]
+        self.macro_dirty = True
+        self.show_steps(j)
 
     def macro_clear(self):
         self.macro_steps, self.macro_dirty = [], False
         self.show_steps()
 
-    def show_steps(self):
-        lines = [f"{i}. {' + '.join(n for n, b in BITS.items() if bits & b) or _('pausa')} — {ms} ms"
-                 for i, (ms, bits) in enumerate(self.macro_steps, 1)]
-        if len(lines) > 12:                       # the newest are the ones being edited
-            lines = ["…"] + lines[-12:]
-        self.macro_list.configure(text="\n".join(lines) or _("Nenhum passo ainda."),
-                                  fg=FG if lines else MUTED)
+    def show_steps(self, see=None, top=None):
+        """List a page of steps with their move and remove buttons; ``see``: a step that must be on it."""
+        total = len(self.macro_steps)
+        top = self.macro_top if top is None else top
+        if see is not None and not top <= see < top + PAGE:
+            top = see if see < top else see - PAGE + 1
+        self.macro_top = top = max(0, min(top, total - PAGE))
+        for w in self.macro_list.winfo_children():
+            w.destroy()
+        self.macro_rows = []
+        s = self.s
+        for i in range(top, min(top + PAGE, total)):
+            ms, bits = self.macro_steps[i]
+            keys = " + ".join(n for n, b in BITS.items() if bits & b) or _("pausa")
+            row = tk.Frame(self.macro_list, bg=TILE)
+            row.pack(fill="x", pady=int(1 * s))
+            label = tk.Label(row, text=f"{i + 1}. {keys} — {ms} ms", bg=TILE, fg=FG, font=theme.font(10), anchor="w")
+            label.pack(side="left")
+            buttons = [Pill(row, text, s, cmd=cmd, font=theme.font(9), radius=8, padx=8, pady=3) for text, cmd in
+                       (("↑", lambda i=i: self.move_step(i, -1)), ("↓", lambda i=i: self.move_step(i, 1)),
+                        ("✕", lambda i=i: self.remove_step(i)))]
+            for b in reversed(buttons):
+                b.pack(side="right", padx=int(2 * s))
+            buttons[0].set_enabled(i > 0)
+            buttons[1].set_enabled(i < total - 1)
+            self.macro_rows.append((label, *buttons))
+        if total:
+            self.macro_empty.pack_forget()
+        else:
+            self.macro_empty.pack(anchor="w", before=self.macro_buttons)
+        if total > PAGE:
+            self.macro_pager.pack(anchor="w", pady=(int(6 * s), 0), before=self.macro_buttons)
+        else:
+            self.macro_pager.pack_forget()
 
     # ------------------------------------------------------------ the controller
     def _record(self, button=None):
@@ -117,7 +194,7 @@ class Macros:
             return
         function = self.v["keys"][macro.TRIGGERS[self.macro_button.get()]].get()
         note = "" if function in ("", "None") else _(
-            "Este botão também tem a função {}. Para rodar só a macro, deixe-o como None na página Botões.").format(function)
+            "Este botão também tem a função {}. Para rodar só a macro, deixe-o como None na aba Mapeamento de Botões.").format(function)
         if self.macro_dirty:
             unsaved = _("Há passos não salvos na lista. Use Limpar e escolha o botão para ver a macro gravada.")
             self.macro_note.configure(text="\n".join(x for x in (note, unsaved) if x))
@@ -128,7 +205,7 @@ class Macros:
         if index is None:
             return
         if macro.is_turbo(record):
-            self.macro_note.configure(text=_("Este botão está com Turbo (página Botões). Salvar aqui o substitui."))
+            self.macro_note.configure(text=_("Este botão está com Turbo (aba Mapeamento de Botões). Salvar aqui o substitui."))
         mode, slot, count = self.doc["gamepad_mode"], self.slot, min(record["max_steps"], macro.MAX_STEPS)
 
         def done(data):
@@ -286,7 +363,7 @@ class Macros:
             self._write(doc, None, _("✓ Turbo desligado."))
             return None
         if record and not macro.is_turbo(record):
-            return _("Este botão já tem uma macro; remova-a na página Macros antes.")
+            return _("Este botão já tem uma macro; remova-a na aba Macro antes.")
         section = doc["slots"][self.slot]["macros"]
         if not record and section["flag"] == "enabled" and all(r["max_steps"] for r in section["records"]):
             return _("As quatro macros deste perfil estão em uso.")

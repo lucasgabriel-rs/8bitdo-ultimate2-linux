@@ -1,6 +1,8 @@
 """pages mixin: layout helpers, the home page, navigation and the profile chips/banner."""
 import tkinter as tk
 
+import pytest
+
 from ultimate2.gui import catalog, theme, widgets
 
 from .conftest import cfg_with, click, slot_states, walk
@@ -170,18 +172,40 @@ def test_refresh_slots_cases(app):
 
 
 # ---------------------------------------------------------------- button combos on the extra buttons
+# hidden from the interface (catalog.COMBO_IN_UI), the code stays and is tested with it turned back on
+@pytest.fixture
+def combos(monkeypatch):
+    monkeypatch.setattr(catalog, "COMBO_IN_UI", True)
+
+
+def test_combo_is_not_offered(eapp):
+    eapp.select_button("P1")
+    assert eapp.combo_row.winfo_manager() == "" and not eapp.map_combo.get()
+    click(eapp, map_chip(eapp, "A"))
+    click(eapp, map_chip(eapp, "B"))
+    assert eapp.v["keys"]["P1"].get() == "B"
+
+
+def test_a_stored_combo_is_still_shown_and_a_click_replaces_it(eapp):
+    eapp.v["keys"]["P2"].set("X+Y")
+    eapp.select_button("P2")
+    assert eapp.combo_row.winfo_manager() == "" and not eapp.map_combo.get() and "X + Y" in eapp.map_sub.cget("text")
+    click(eapp, map_chip(eapp, "A"))
+    assert eapp.v["keys"]["P2"].get() == "A"
+
+
 def map_chip(app, text):
     return next(w for w in walk(app.map_chips[0]) if isinstance(w, widgets.Pill) and w.text == text)
 
 
-def test_combo_toggle_shows_only_for_extra_buttons(eapp):
+def test_combo_toggle_shows_only_for_extra_buttons(combos, eapp):
     eapp.select_button("A")
     assert eapp.combo_row.winfo_manager() == ""
     eapp.select_button("P1")
     assert eapp.combo_row.winfo_manager() == "pack"
 
 
-def test_combo_mode_adds_and_removes_functions(eapp):
+def test_combo_mode_adds_and_removes_functions(combos, eapp):
     eapp.select_button("P1")
     eapp.map_combo.set(True)
     for text in ("A", "B", "RB"):
@@ -194,7 +218,7 @@ def test_combo_mode_adds_and_removes_functions(eapp):
     assert eapp.v["keys"]["P1"].get() == "None"
 
 
-def test_combo_mode_replaces_with_a_function_that_cannot_combine(eapp):
+def test_combo_mode_replaces_with_a_function_that_cannot_combine(combos, eapp):
     eapp.select_button("P1")
     eapp.map_combo.set(True)
     click(eapp, map_chip(eapp, "A"))
@@ -209,7 +233,7 @@ def test_without_combo_mode_a_click_replaces(eapp):
     assert eapp.v["keys"]["P1"].get() == "B"
 
 
-def test_selecting_a_button_with_a_combo_turns_combo_mode_on(eapp):
+def test_selecting_a_button_with_a_combo_turns_combo_mode_on(combos, eapp):
     eapp.v["keys"]["P2"].set("X+Y")
     eapp.select_button("P2")
     assert eapp.map_combo.get()
